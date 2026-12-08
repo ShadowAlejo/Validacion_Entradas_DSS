@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nueva solicitud de soporte</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+  <main class="page">
+    <section class="card">
+      <div class="eyebrow">CENTRO DE AYUDA</div>
+      <h1>Nueva solicitud de soporte</h1>
+      <p class="intro">Cuéntanos qué sucede. Revisaremos tu caso lo antes posible.</p>
+      {% if success %}<div class="success" role="status">{{ success }}</div>{% endif %}
+      {% if errors.get('general') %}<div class="alert" role="alert">{{ errors.general }}</div>{% endif %}
+      <form id="ticket-form" method="POST" enctype="multipart/form-data" novalidate>
+        <div class="grid">
+          <label>Nombres
+            <input name="nombres" required minlength="3" maxlength="60" autocomplete="name" value="{{ values.get('nombres', '') }}">
+            <small data-error-for="nombres">{{ errors.get('nombres', '') }}</small>
+          </label>
+          <label>Correo electrónico
+            <input name="correo" type="email" required maxlength="254" autocomplete="email" value="{{ values.get('correo', '') }}">
+            <small data-error-for="correo">{{ errors.get('correo', '') }}</small>
+          </label>
+          <label>Edad
+            <input name="edad" type="number" required min="18" max="100" value="{{ values.get('edad', '') }}">
+            <small data-error-for="edad">{{ errors.get('edad', '') }}</small>
+          </label>
+          <label>Fecha del incidente
+            <input name="fecha_incidente" type="date" required max="{{ today }}" value="{{ values.get('fecha_incidente', '') }}">
+            <small data-error-for="fecha_incidente">{{ errors.get('fecha_incidente', '') }}</small>
+          </label>
+          <label>Tipo de problema
+            <select name="tipo_problema" required>
+              <option value="">Selecciona una opción</option>
+              {% for option in ['sin conexión', 'conexión lenta', 'intermitencia'] %}
+              <option value="{{ option }}" {% if values.get('tipo_problema') == option %}selected{% endif %}>{{ option|capitalize }}</option>
+              {% endfor %}
+            </select>
+            <small data-error-for="tipo_problema">{{ errors.get('tipo_problema', '') }}</small>
+          </label>
+          <label class="wide">Descripción
+            <textarea name="descripcion" required minlength="20" maxlength="500" rows="4">{{ values.get('descripcion', '') }}</textarea>
+            <span class="hint">Entre 20 y 500 caracteres.</span>
+            <small data-error-for="descripcion">{{ errors.get('descripcion', '') }}</small>
+          </label>
+          <label class="wide">Adjunto (JPG, PNG o PDF; máximo 2 MB)
+            <input name="adjunto" type="file" required accept=".jpg,.jpeg,.png,.pdf">
+            <small data-error-for="adjunto">{{ errors.get('adjunto', '') }}</small>
+          </label>
+        </div>
+        <button type="submit">Enviar solicitud <span aria-hidden="true">→</span></button>
+        <p id="client-error" class="client-error" role="alert" aria-live="polite"></p>
+      </form>
+    </section>
+    <footer>Tu información se utiliza únicamente para atender esta solicitud.</footer>
+  </main>
+  <script>
+    const successBanner = document.querySelector('.success');
+    if (successBanner) {
+      setTimeout(() => {
+        successBanner.classList.add('fade-out');
+        setTimeout(() => successBanner.remove(), 300);
+      }, 6000);
+    }
+
+    const form = document.querySelector('#ticket-form');
+    const message = document.querySelector('#client-error');
+    const MAX_FILE_SIZE = 2 * 1024 * 1024;
+    const ALLOWED_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.pdf']);
+    const PROBLEM_TYPES = new Set(['sin conexión', 'conexión lenta', 'intermitencia']);
+    const EMAIL_REGEX = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
+    const TODAY = '{{ today }}';
+
+    const setFieldError = (field, text) => {
+      const target = form.querySelector(`[data-error-for="${field}"]`);
+      if (target) target.textContent = text;
+    };
+
+    const validateForm = () => {
+      const errors = {};
+      const nombres = form.elements.nombres.value.trim();
+      const correo = form.elements.correo.value.trim();
+      const edadRaw = form.elements.edad.value.trim();
+      const edad = Number(edadRaw);
+      const fecha = form.elements.fecha_incidente.value.trim();
+      const tipo = form.elements.tipo_problema.value.trim();
+      const descripcion = form.elements.descripcion.value.trim();
+      const file = form.elements.adjunto.files[0];
+
+      if (!nombres) {
+        errors.nombres = 'El nombre es obligatorio.';
+      } else if (nombres.length < 3 || nombres.length > 60) {
+        errors.nombres = 'El nombre debe tener entre 3 y 60 caracteres.';
+      }
+      if (correo.length > 254 || !EMAIL_REGEX.test(correo)) {
+        errors.correo = 'Ingrese un correo válido.';
+      }
+      if (!edadRaw || !Number.isInteger(edad) || edad < 18 || edad > 100) {
+        errors.edad = 'La edad debe estar entre 18 y 100 años.';
+      }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
+        errors.fecha_incidente = 'Ingrese una fecha válida y no futura.';
+      } else if (fecha > TODAY) {
+        errors.fecha_incidente = 'La fecha del incidente no puede ser futura.';
+      }
+      if (!PROBLEM_TYPES.has(tipo)) {
+        errors.tipo_problema = 'Seleccione un tipo de problema válido.';
+      }
+      if (descripcion.length < 20 || descripcion.length > 500) {
+        errors.descripcion = 'La descripción debe tener entre 20 y 500 caracteres.';
+      }
+      if (!file || !file.name) {
+        errors.adjunto = 'Adjunte un archivo válido.';
+      } else {
+        const dotIdx = file.name.lastIndexOf('.');
+        const ext = dotIdx >= 0 ? file.name.slice(dotIdx).toLowerCase() : '';
+        if (!ALLOWED_EXTENSIONS.has(ext)) {
+          errors.adjunto = 'Solo se aceptan JPG, PNG o PDF.';
+        } else if (file.size === 0) {
+          errors.adjunto = 'Adjunte un archivo válido.';
+        } else if (file.size > MAX_FILE_SIZE) {
+          errors.adjunto = 'El archivo supera el tamaño permitido.';
+        }
+      }
+      return errors;
+    };
+
+    for (const field of ['nombres', 'correo', 'edad', 'fecha_incidente', 'tipo_problema', 'descripcion', 'adjunto']) {
+      const control = form.elements[field];
+      const eventName = (control.tagName === 'SELECT' || control.type === 'file' || control.type === 'date') ? 'change' : 'input';
+      control.addEventListener(eventName, () => setFieldError(field, ''));
+    }
+
+    form.addEventListener('submit', (event) => {
+      message.textContent = '';
+      const errors = validateForm();
+      for (const field of ['nombres', 'correo', 'edad', 'fecha_incidente', 'tipo_problema', 'descripcion', 'adjunto']) {
+        setFieldError(field, errors[field] || '');
+      }
+      const firstInvalid = Object.keys(errors)[0];
+      if (firstInvalid) {
+        event.preventDefault();
+        message.textContent = 'Revisa los campos marcados antes de continuar.';
+        form.elements[firstInvalid].focus();
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.Python
+
+# Entornos virtuales
+.venv/
+venv/
+env/
+
+# Pruebas y cobertura
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+
+# Archivos generados por Flask y datos de ejecucion
+storage/data/
+storage/uploads/
+storage/logs/
+instance/
+
+# Variables de entorno y secretos
+.env
+.env.*
+*.pem
+*.key
+
+# Configuracion local del editor y del sistema
+.vscode/
+.idea/
+*.code-workspace
+.DS_Store
+Thumbs.db
+
+# Archivos temporales
+*.tmp
+*.bak
+*.swp
